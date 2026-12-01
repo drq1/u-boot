@@ -1,0 +1,90 @@
+name: Build i10-A Chainload U-Boot
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build-i10a-uboot.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout U-Boot
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            gcc-arm-linux-gnueabihf \
+            device-tree-compiler \
+            swig python3-dev python3-setuptools \
+            bison flex libssl-dev bc
+
+      - name: Configure and build U-Boot (Orange Pi PC / H3)
+        run: |
+          make CROSS_COMPILE=arm-linux-gnueabihf- orangepi_pc_defconfig
+          ./scripts/config --set-val CONFIG_BOOTDELAY 3
+          ./scripts/config --enable CONFIG_USB_STORAGE
+          ./scripts/config --enable CONFIG_CMD_USB
+          ./scripts/config --enable CONFIG_CMD_EXT4
+          ./scripts/config --enable CONFIG_CMD_FAT
+          make CROSS_COMPILE=arm-linux-gnueabihf- olddefconfig
+          make CROSS_COMPILE=arm-linux-gnueabihf- -j$(nproc)
+
+      - name: Package Android boot.img for chainloading
+        run: |
+          python3 - << 'EOF'
+          import struct
+
+          uboot = open("u-boot.bin", "rb").read()
+          len_words = (len(uboot) + 3) // 4
+          trampoline = struct.pack("<16I",
+              0xe28f0038, # add r0, pc, #0x38 -> 0x40
+              0xe59f1020, # ldr r1, [pc, #0x20] -> 0x2c
+              0xe59f2020, # ldr r2, [pc, #0x20] -> 0x30
+              0xe4903004, # ldr r3, [r0], #4
+              0xe4813004, # str r3, [r1], #4
+              0xe2522001, # subs r2, r2, #1
+              0x1afffffb, # bne 0x0c
+              0xee072f9a, # mcr p15, 0, r2, c7, c10, 4 (dsb)
+              0xee072f15, # mcr p15, 0, r2, c7, c5, 0  (iciallu)
+              0xe59ff000, # ldr pc, [pc, #0] -> 0x2c
+              0xe1a00000, # nop
+              0x4a000000, # target & entry
+              len_words,
+              0, 0, 0
+          )
+          kernel = trampoline + uboot
+          ramdisk = b""
+          psize = 2048
+
+          def pad(b):
+              rem = len(b) % psize
+              return b + (b"\x00" * (psize - rem) if rem else b"")
+
+          hdr = struct.pack("<8s10I16s512s8I",
+              b"ANDROID!",
+              len(kernel), 0x40008000,
+              len(ramdisk), 0x41000000,
+              0, 0x40f00000,
+              0x40000100, psize, 0, 0,
+              b"i10a-uboot",
+              b"console=ttyS0,115200",
+              0, 0, 0, 0, 0, 0, 0, 0
+          )
+          img = pad(hdr) + pad(kernel) + pad(ramdisk)
+          open("chain_uboot_boot.img", "wb").write(img)
+          print(f"Built chain_uboot_boot.img ({len(img)} bytes), u-boot.bin ({len(uboot)} bytes)")
+          EOF
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: i10a-chainload-uboot
+          path: |
+            u-boot.bin
+            chain_uboot_boot.img
