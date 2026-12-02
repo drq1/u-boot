@@ -30,7 +30,7 @@ jobs:
           ./scripts/config --set-val CONFIG_BOOTDELAY 3
           ./scripts/config --enable CONFIG_USE_PREBOOT
           ./scripts/config --set-str CONFIG_PREBOOT "gpio set PL03; setenv bootm_boot_mode sec"
-          ./scripts/config --set-str CONFIG_BOOTCOMMAND "gpio set PL02; gpio set PL03; usb reset; if ext4load usb 0:1 0x42000000 /boot/zImage; then ext4load usb 0:1 0x43400000 /boot/uInitrd; ext4load usb 0:1 0x43000000 /boot/dtb/sun8i-h3-orangepi-pc.dtb; setenv bootargs console=ttyS0,115200 console=tty1 root=UUID=285d3140-cec5-4ce9-a6fe-739db46da416 rootfstype=ext4 rootwait rw fsck.repair=yes loglevel=4; bootz 0x42000000 0x43400000 0x43000000; fi; run distro_bootcmd"
+          ./scripts/config --set-str CONFIG_BOOTCOMMAND "gpio set PL02; gpio set PL03; sleep 1; usb reset; if ext4load usb 0:1 0x42000000 /boot/zImage; then ext4load usb 0:1 0x43400000 /boot/uInitrd; ext4load usb 0:1 0x43000000 /boot/dtb/sun8i-h3-orangepi-pc.dtb; setenv bootargs console=ttyS0,115200 console=tty1 root=UUID=285d3140-cec5-4ce9-a6fe-739db46da416 rootfstype=ext4 rootwait rw fsck.repair=yes loglevel=4; bootz 0x42000000 0x43400000 0x43000000; fi; run distro_bootcmd"
           ./scripts/config --enable CONFIG_USB_STORAGE
           ./scripts/config --enable CONFIG_CMD_USB
           ./scripts/config --enable CONFIG_CMD_EXT4
