@@ -35,6 +35,13 @@ jobs:
           ./scripts/config --enable CONFIG_CMD_USB
           ./scripts/config --enable CONFIG_CMD_EXT4
           ./scripts/config --enable CONFIG_CMD_FAT
+          ./scripts/config --enable CONFIG_ANDROID_BOOT_IMAGE
+          ./scripts/config --enable CONFIG_SUPPORT_PASSING_ATAGS
+          ./scripts/config --enable CONFIG_SETUP_MEMORY_TAGS
+          ./scripts/config --enable CONFIG_CMDLINE_TAG
+          ./scripts/config --enable CONFIG_INITRD_TAG
+          ./scripts/config --enable CONFIG_STATIC_MACH_TYPE
+          ./scripts/config --set-val CONFIG_MACH_TYPE 4137
           make CROSS_COMPILE=arm-linux-gnueabihf- olddefconfig
           make CROSS_COMPILE=arm-linux-gnueabihf- -j$(nproc)
 
